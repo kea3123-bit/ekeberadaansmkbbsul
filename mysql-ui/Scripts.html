@@ -15,7 +15,8 @@ const state = {
     homeLocationMap:null, homeSchoolMarker:null, homeRadiusCircle:null, homeFallbackRadiusCircle:null, homeCurrentMarker:null, homeAccuracyCircle:null,
     liveLocation:null, locationWatchId:null, locationUpdatedAt:0, locationRefreshPromise:null,
     locationPermissionState:'unknown', locationPermissionProblem:'', locationPermissionStatus:null,
-    photoCache:new Map(), clientInfo:null, clientInfoPromise:null, leafletPromise:null
+    photoCache:new Map(), clientInfo:null, clientInfoPromise:null, leafletPromise:null,
+    punchBusy:false, punchOutCooldownTimer:null, punchOutCooldownFallback:new Map()
   };
 
   document.addEventListener('DOMContentLoaded', initApp);
@@ -556,7 +557,7 @@ const state = {
   }
 
   function renderBoot(){
-    const b=state.boot, a=b.attendance||{}, test=String(b.settings.systemMode||'REAL')==='TEST', step=a.nextRecord||{type:'IN',session:1,complete:false};
+    const b=state.boot, a=b.attendance||{}, test=String(b.settings.systemMode||'REAL')==='TEST';
     if(b?.settings?.schoolName)safeLocalSet('ek_school_name',b.settings.schoolName);
     text('sideSchoolName',b.settings.schoolName||'e-Keberadaan'); text('sideUserName',b.user.name);
     text('sideUserRole',[b.user.jobTitle,b.user.category,b.user.isAdmin?'Pentadbir Sistem':''].filter(Boolean).join(' · '));
@@ -588,10 +589,7 @@ const state = {
     document.getElementById('homeScheduleGrid')?.classList.toggle('single-session',!hasSecondSession);
     document.getElementById('homePunchTimes')?.classList.toggle('single-session',!hasSecondSession);
     setBadge('statusBadge',a.status||'BELUM REKOD'); setBadge('homeStatusBadge',a.status||'BELUM REKOD');
-    const btnIn=document.getElementById('btnIn'),btnOut=document.getElementById('btnOut');
-    const sessionLabel=`Sesi ${Number(step.session)||1}`;
-    if(btnIn){btnIn.disabled=step.complete||step.type!=='IN';btnIn.textContent=step.complete?'Rekod Waktu Lengkap':`Rakam Waktu Masuk · ${sessionLabel}${Number(step.session)===2?' ':''}`;}
-    if(btnOut){btnOut.disabled=step.complete||step.type!=='OUT';btnOut.textContent=step.complete?'Rekod Waktu Lengkap':`Rakam Waktu Balik · ${sessionLabel}`;}
+    refreshPunchButtons();
     document.getElementById('adminMenu').classList.toggle('hidden',!b.user.isAdmin); document.getElementById('adminQuick').classList.toggle('hidden',!b.user.isAdmin);
     document.getElementById('timeReviewMenu')?.classList.toggle('hidden',!b.user.isAdmin);
     document.getElementById('absenceManageMenu')?.classList.toggle('hidden',!b.user.isAdmin);
@@ -1003,7 +1001,67 @@ const state = {
     });
   }
 
+
+  // Prevent an accidental immediate OUT after a successful IN on the same device.
+  // Store a deadline rather than a countdown so refreshes/background tabs cannot reset it.
+  const PUNCH_OUT_COOLDOWN_MS=60*1000;
+  function punchOutCooldownKey(session){
+    const email=String(state.boot?.user?.email||'').trim().toLowerCase();
+    const date=String(state.boot?.today||'');
+    return email&&date?`ek_punch_out_wait:${email}:${date}:${Number(session)||1}`:'';
+  }
+  function punchOutCooldownRemaining(session){
+    const key=punchOutCooldownKey(session);
+    if(!key)return 0;
+    const expiry=Number(safeLocalGet(key))||Number(state.punchOutCooldownFallback.get(key)||0);
+    const remaining=Math.max(0,expiry-Date.now());
+    if(!remaining&&expiry){
+      safeLocalRemove(key);
+      state.punchOutCooldownFallback.delete(key);
+    }
+    return remaining;
+  }
+  function markPunchOutCooldown(session){
+    const key=punchOutCooldownKey(session);
+    if(!key)return;
+    const expires=Date.now()+PUNCH_OUT_COOLDOWN_MS;
+    state.punchOutCooldownFallback.set(key,expires);
+    safeLocalSet(key,expires);
+  }
+  function refreshPunchButtons(){
+    const step=state.boot?.attendance?.nextRecord||{type:'IN',session:1,complete:false};
+    const session=Number(step.session)||1, label=`Sesi ${session}`;
+    const remaining=step.type==='OUT'&&!step.complete?punchOutCooldownRemaining(session):0;
+    const btnIn=document.getElementById('btnIn'),btnOut=document.getElementById('btnOut');
+    if(btnIn){
+      btnIn.disabled=state.punchBusy||step.complete||step.type!=='IN';
+      btnIn.textContent=step.complete?'Rekod Waktu Lengkap':`Rakam Waktu Masuk · ${label}${session===2?' ':''}`;
+    }
+    if(btnOut){
+      btnOut.disabled=state.punchBusy||step.complete||step.type!=='OUT'||remaining>0;
+      btnOut.textContent=step.complete?'Rekod Waktu Lengkap':
+        `Rakam Waktu Balik · ${label}${remaining>0?` (${Math.ceil(remaining/1000)}s)`:''}`;
+    }
+    if(remaining>0&&!state.punchOutCooldownTimer){
+      state.punchOutCooldownTimer=setInterval(()=>refreshPunchButtons(),1000);
+    }else if(remaining<=0&&state.punchOutCooldownTimer){
+      clearInterval(state.punchOutCooldownTimer);
+      state.punchOutCooldownTimer=null;
+    }
+  }
+
   async function startPunch(type){
+    if(state.punchBusy)return;
+    if(type==='OUT'){
+      const step=state.boot?.attendance?.nextRecord;
+      const remaining=step?.type==='OUT'?punchOutCooldownRemaining(step.session):0;
+      if(remaining>0){
+        toast(`Rakam Balik tersedia dalam ${Math.ceil(remaining/1000)} saat.`,3500);
+        refreshPunchButtons();
+        return;
+      }
+    }
+    const punchSession=Number(state.boot?.attendance?.nextRecord?.session)||1;
     const test=String(state.boot?.settings?.systemMode||'REAL')==='TEST';
     const gpsPolicy=punchGpsPolicy();
     setPunchBusy(true); gps('busy',test?'MOD TEST — merakam waktu…':'Mengesan lokasi… sasaran GPS ±80m');
@@ -1043,6 +1101,7 @@ const state = {
         gps('ok',`GPS ±${Math.round(loc.accuracy)}m${Number.isFinite(estimated)?` · jarak ${estimated}m`:''}${radiusLabel} · menyemak server…`);
       }
       const clientInfo=await clientInfoPromise, res=await runServer('punch',state.token,type,loc,clientInfo);
+      if(type==='IN')markPunchOutCooldown(punchSession);
       if(res&&res.attendance){
         state.boot.attendance=res.attendance;
         if(res.schedule)state.boot.schedule=res.schedule;
@@ -1082,7 +1141,7 @@ const state = {
     });
   }
   function gps(cls,msg){const d=document.getElementById('gpsDot');if(d)d.className='gps-dot '+cls;text('locationText',msg);}
-  function setPunchBusy(b){const step=state.boot?.attendance?.nextRecord||{type:'IN',session:1,complete:false},i=document.getElementById('btnIn'),o=document.getElementById('btnOut');if(i)i.disabled=b||step.complete||step.type!=='IN';if(o)o.disabled=b||step.complete||step.type!=='OUT';}
+  function setPunchBusy(b){state.punchBusy=!!b;refreshPunchButtons();}
 
 
   // ---------- Notifikasi tindakan tertunggak Pentadbir Sistem ----------
