@@ -889,7 +889,7 @@ function admin_save_attendance(array $admin,array $p): array {
 function admin_save_user(array $admin,array $p): array {
     $email=email_key($p['email']??'');$name=trim((string)($p['name']??''));if (!$name)throw new InvalidArgumentException('Nama diperlukan.');
     $category=(string)($p['category']??'AKP');if ($category==='Pentadbir')$category='Pengurusan';
-    if (!in_array($category,['Pengurusan','PPP','AKP'],true)) throw new InvalidArgumentException('Kategori tidak sah.');
+    if (!in_array($category,['Pengurusan','PPP','AKP','Praktikum','MySTEP'],true)) throw new InvalidArgumentException('Kategori tidak sah.');
     $data=[$name,$category,!empty($p['active'])?1:0,!empty($p['isAdmin'])?1:0,substr((string)($p['jobTitle']??''),0,64),
       valid_time($p['s1In']??''),valid_time($p['s1Out']??''),valid_time($p['s2In']??''),valid_time($p['s2Out']??''),substr((string)($p['note']??''),0,64)];
     $u=user_by_email($email,false);
