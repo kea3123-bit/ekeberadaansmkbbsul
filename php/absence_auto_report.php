@@ -32,6 +32,8 @@ function mysql_auto_unexplained_absence_rows(string $from,string $to,array $acti
           AND sumber='AUTO_TIDAK_HADIR'
           AND status='TIDAK HADIR'
         ORDER BY _row_id",[$from,$to]);
+    require_once __DIR__.'/school_holidays.php';
+    $schoolHolidays=school_holidays_safe($from,$to);
     $byStaffDate=[];
     foreach($physical as $r){
         $date=date_key($r['tarikh']??'');
@@ -44,6 +46,7 @@ function mysql_auto_unexplained_absence_rows(string $from,string $to,array $acti
         }
         if($alreadyExplained)continue;
         $u=$employees[$email];
+        if(school_holiday_for_user($u,$date,$schoolHolidays))continue;
         $key=$date.'|'.$email;
         $byStaffDate[$key]=[
             'id'=>'AUTO-'.str_replace('-','',$date).'-'.substr(hash('sha256',$email),0,12),
