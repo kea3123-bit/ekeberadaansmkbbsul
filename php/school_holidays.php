@@ -17,10 +17,12 @@ function school_holidays_safe(?string $from=null,?string $to=null): array {
         throw $e;
     }
 }
-/** Only PPP and Praktikum get term breaks; on-duty staff remain expected to punch. */
+/** PPP, Praktikum and Pengurusan except Pengetua get school term breaks. */
 function school_holiday_for_user(array $user,string $date,?array $holidays=null): ?array {
     $category=strtoupper(trim((string)($user['kategori']??$user['category']??'')));
-    if(!in_array($category,['PPP','PRAKTIKUM'],true))return null;
+    $role=trim((string)($user['jawatan']??$user['jobTitle']??''));
+    if(!in_array($category,['PPP','PRAKTIKUM','PENGURUSAN'],true))return null;
+    if($category==='PENGURUSAN'&&preg_match('/^PENGETUA\b/iu',$role))return null;
     if($holidays===null){
         // Cache within one PHP request to avoid N+1 lookups in report/reason scans.
         static $all=null;

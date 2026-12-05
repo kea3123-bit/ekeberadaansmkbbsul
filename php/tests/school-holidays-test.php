@@ -45,7 +45,11 @@ if(count($GLOBALS['public'])!==1||$GLOBALS['public']['2026-12-05']!=='Cuti Digan
 $school=school_holidays_safe('2026-12-05','2026-12-05');
 foreach(['PPP','Praktikum'] as $cat)
     if(!school_holiday_for_user(['kategori'=>$cat],'2026-12-05',$school))throw new RuntimeException($cat.' must be on break');
-foreach(['AKP','MySTEP','Pengurusan'] as $cat)
+foreach(['AKP','MySTEP'] as $cat)
     if(school_holiday_for_user(['kategori'=>$cat],'2026-12-05',$school))throw new RuntimeException($cat.' must still work');
+foreach(['Penolong Kanan Pentadbiran','Penolong Kanan HEM','Penolong Kanan Kokurikulum','Guru Kanan Mata Pelajaran'] as $role)
+    if(!school_holiday_for_user(['kategori'=>'Pengurusan','jawatan'=>$role],'2026-12-05',$school))throw new RuntimeException($role.' must be on break');
+foreach(['Pengetua','  PENGETUA  ','Pengetua Cemerlang'] as $role)
+    if(school_holiday_for_user(['kategori'=>'Pengurusan','jawatan'=>$role],'2026-12-05',$school))throw new RuntimeException($role.' must still work');
 if(school_holiday_for_user(['kategori'=>'PPP'],'2026-12-26',$school))throw new RuntimeException('Holiday range leaked');
 echo "HOLIDAY_IMPORT_SCHEMA_AND_TEACHER_SCOPE_OK\n";

@@ -25,7 +25,7 @@ function run_mysql_attendance_jobs():array {
             $email=strtolower(trim((string)($a['emel']??'')));
             if(filter_var($email,FILTER_VALIDATE_EMAIL))$adminEmails[$email]=true;
         }
-        foreach(rows('SELECT emel,nama,kategori FROM pengguna WHERE aktif=1') as $u){
+        foreach(rows('SELECT emel,nama,kategori,jawatan FROM pengguna WHERE aktif=1') as $u){
             $email=strtolower(trim((string)($u['emel']??'')));
             if(!filter_var($email,FILTER_VALIDATE_EMAIL))continue;
             if(school_holiday_for_user($u,$date,$schoolHolidays)){$result['skipped']++;continue;}
