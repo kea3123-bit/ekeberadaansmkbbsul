@@ -13,11 +13,14 @@ function ek_admin_pending_actions(array $admin):array {
         FROM tidak_hadir
         WHERE status='MENUNGGU' AND id IS NOT NULL AND id<>''
         ORDER BY dihantarpada DESC,_row_id DESC");
-    $timeRows=rows("SELECT id,emel,nama,jenis,sesi,tarikh,wakturekod,wakturujukan
+    $timeRows=rows("SELECT id,emel,nama,kategori,jenis,sesi,tarikh,wakturekod,wakturujukan,statussemakan,sebabpengguna
         FROM semakan_waktu
         WHERE (statussemakan='BELUM DIAMBIL MAKLUM' OR statussemakan IS NULL OR statussemakan='')
           AND id IS NOT NULL AND id<>''
         ORDER BY tarikh DESC,_row_id DESC");
+
+    require_once __DIR__.'/school_holidays.php';
+    $timeRows=holiday_filter_pending_reviews($timeRows);
 
     $requests=[];
     foreach($absenceRows as $r) {
