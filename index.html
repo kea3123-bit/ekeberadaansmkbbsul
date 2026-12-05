@@ -512,7 +512,19 @@
                       <div id="publicHolidayList" class="public-holiday-list"></div>
                     </div>
 
-                    <div class="span-2 setting-subsection settings-subsection-emphasis"><b>WBF Khamis — AKP & Pengetua</b><small>Jika masa Masuk Sesi 1 berada dalam julat WBF, rujukan Balik Awal dikira daripada masa masuk + tempoh WBF.</small></div>
+                    
+                     <div class="span-2 public-holiday-settings">
+                       <div class="holiday-settings-head"><div><b>Cuti Sesi Persekolahan</b><small>Untuk guru PPP &amp; Praktikum sahaja. Tiada Auto Tidak Hadir atau peringatan punch; jika guru datang dan rekod waktu, kehadiran sebenar tetap dikira. AKP, MySTEP dan Pengurusan kekal mengikut jadual kerja biasa.</small></div></div>
+                       <div class="holiday-add-grid">
+                         <label>Tarikh mula<input id="schoolHolidayStart" type="date"></label>
+                         <label>Tarikh akhir<input id="schoolHolidayEnd" type="date"></label>
+                         <label>Nama cuti<input id="schoolHolidayName" type="text" maxlength="160" placeholder="Contoh: Cuti Akhir Persekolahan"></label>
+                         <button class="btn primary" type="button" onclick="addSchoolHoliday()">+ Tambah cuti sekolah</button>
+                       </div>
+                       <div id="schoolHolidayList" class="public-holiday-list"></div>
+                     </div>
+
+                     <div class="span-2 setting-subsection settings-subsection-emphasis"><b>WBF Khamis — AKP & Pengetua</b><small>Jika masa Masuk Sesi 1 berada dalam julat WBF, rujukan Balik Awal dikira daripada masa masuk + tempoh WBF.</small></div>
                     <label>WBF Khamis<select name="thursdayWbfEnabled"><option value="TRUE">Aktif</option><option value="FALSE">Tidak aktif</option></select></label>
                     <label>Tempoh WBF (minit)<input name="thursdayWbfDurationMinutes" type="number" min="1" max="1440" required></label>
                     <label>Masuk WBF mula<input name="thursdayWbfInFrom" type="time" required></label>
@@ -567,7 +579,7 @@
 
   <div id="modal" class="modal hidden" onclick="if(event.target===this) closeModal()"><div class="modal-card"><button class="modal-close" onclick="closeModal()">×</button><div id="modalContent"></div></div></div>
   <div id="toast" class="toast hidden"></div>
-  <script defer src="./assets/app.5fc119d3b879.js?v=punch-out-cooldown-20261130"></script>
+  <script defer src="./assets/app.5fc119d3b879.js?v=school-holidays-20261205"></script>
 <script>
 (() => {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
