@@ -103,12 +103,12 @@ function ek_reason_request_covers(array $requests,string $day,string $reference,
     }
     return false;
 }
-function ek_reason_incidents(array $attendance,array $user,array $settings,array $history=[]):array {
+function ek_reason_incidents(array $attendance,array $user,array $settings,array $history=[],?array $publicDates=null,?array $schoolHolidays=null):array {
     $events=[];
     $date=date_key($attendance['tarikh']??'');
     if(!preg_match('/^20\d\d-\d\d-\d\d$/',$date))return [];
     require_once __DIR__.'/school_holidays.php';
-    if(school_holiday_for_user($user,$date))return [];
+    if(holiday_for_user($user,$date,$publicDates,$schoolHolidays))return [];
     [$sch,$effectiveSettings,$wbfEligible]=ek_reason_schedule_on_date($user,$settings,$date,$history);
     // Source/status (including AUTO_TIDAK_HADIR) must never suppress a real
     // late/early time. Only actual punch timestamps determine an incident.
@@ -176,11 +176,14 @@ function ek_reason_unresolved_for_user(array $user,string $from,string $to,?arra
     }
     $applications=array_values(array_filter(all_absence_rows(),static fn($r)=>
         strtolower(trim((string)($r['email']??'')))===$email));
+    require_once __DIR__.'/school_holidays.php';
+    $publicDates=holiday_public_dates($from,$to);
+    $schoolHolidays=school_holidays_safe($from,$to);
     $result=[];$seen=[];
     foreach($attendanceRows as $attendance){
         $day=date_key($attendance['tarikh']??'');
         if($day<$from||$day>$to)continue;
-        foreach(ek_reason_incidents($attendance,$user,$settings,$history) as $event){
+        foreach(ek_reason_incidents($attendance,$user,$settings,$history,$publicDates,$schoolHolidays) as $event){
             $key=$day.'|'.$event['type'].'|'.$event['session'];
             if(isset($seen[$key]))continue;
             $seen[$key]=true;

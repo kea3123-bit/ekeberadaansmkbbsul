@@ -16,6 +16,9 @@ function schedule(array $u,array $s):array{return ['s1In'=>'07:30','s1Out'=>'16:
   's2In'=>!empty($GLOBALS['secondEnabled'])?'11:30':'',
   's2Out'=>!empty($GLOBALS['secondEnabled'])?'15:00':''];}
 function schedule_for_attendance(array $u,array $s,string $date,?array $r):array{return schedule($u,$s)+['wbfApplied'=>false];}
+function public_holidays_safe(?string $from=null,?string $to=null):array {
+  return !empty($GLOBALS['holiday'])?[['tarikh'=>'2026-11-01','nama'=>'Cuti Ujian']]:[];
+}
 function rows(string $sql,array $args=[]):array {
   if(str_contains($sql,'FROM pengguna') && str_contains($sql,'pentadbir=1'))return [['emel'=>'admin@example.com']];
   if(str_contains($sql,'FROM pengguna'))return [
@@ -72,6 +75,10 @@ check($r['created']===2,'Session 2 with configured references should create two 
 check(count($GLOBALS['mail'])===2,'Session 2 should notify admins once for each exception');
 $r=mysql_time_review_jobs();
 check($r['created']===0,'Session 2 retry created duplicates');
+$GLOBALS['savedReviews']=[];$GLOBALS['mail']=[];$GLOBALS['holiday']=true;
+$r=mysql_time_review_jobs();
+check($r['created']===0&&$r['queued']===0&&count($GLOBALS['savedReviews'])===0,'Public holiday must not create time reviews');
+$GLOBALS['holiday']=false;
 $GLOBALS['attendance'][0]['masuk2']='';$GLOBALS['attendance'][0]['balik2']='';
 $GLOBALS['dead']=0;$GLOBALS['backlog']=10;$GLOBALS['mail']=[];
 $r=mysql_dead_mail_monitor();

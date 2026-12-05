@@ -1,0 +1,32 @@
+name: Global holiday logic
+on:
+  push:
+    branches: [fix/20261206-global-holiday-logic]
+  pull_request:
+    branches: [refactor/performance-v2]
+    paths:
+      - 'php/**'
+      - '.github/workflows/global-holiday-logic-ci.yml'
+jobs:
+  holiday-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP syntax and calendar regressions
+        run: |
+          find php -name '*.php' -print0 | xargs -0 -n1 php -l
+          for test in school-holidays attendance-automation public-auto-absence-report monthly-report admin-report-settings cron-notifications punch-card-calendar-priority punch-card-chief-verification global-holiday-logic; do
+            php "php/tests/${test}-test.php" || exit 1
+          done
+      - name: Build Windows Apache patch
+        run: |
+          mkdir -p staging/php
+          for f in api school_holidays absence_auto_report time_exception_reasons monthly_reports cron_notifications; do
+            cp "php/${f}.php" staging/php/
+          done
+          printf '%s\n' 'Backup the current six PHP files. Requires the Dec 5 school holiday migration. Copy the six files together; do not replace config.local.php or run SQL.' > staging/README.txt
+          (cd staging && zip -qr ../ekeberadaan-global-holiday-logic.zip php README.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ekeberadaan-global-holiday-logic
+          path: ekeberadaan-global-holiday-logic.zip

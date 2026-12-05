@@ -57,7 +57,7 @@ if (($result['settings']['schoolName']??null)!=='Sekolah Ujian') {
 if (($result['settings']['profileRootFolderId']??null)!=='test-drive-folder') {
     throw new RuntimeException('Drive root folder setting was lost in admin report');
 }
-$expected=['total'=>2,'hadir'=>1,'lewat'=>1,'balikAwal'=>1,'tidakHadir'=>0,'belumHadir'=>0,'cutiSekolah'=>0];
+$expected=['total'=>2,'hadir'=>1,'lewat'=>1,'balikAwal'=>1,'tidakHadir'=>0,'belumHadir'=>0,'cutiSekolah'=>0,'cutiUmum'=>0,'keberadaan'=>0];
 if (($result['summary']??null)!==$expected) {
     throw new RuntimeException('Admin attendance summary mismatch: '.json_encode($result['summary']??null));
 }

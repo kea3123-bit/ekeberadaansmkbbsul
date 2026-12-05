@@ -86,10 +86,7 @@ function mysql_monthly_report_sections(array $admin,string $from,string $to):arr
     $summary=[];$exceptions=[];
     $stats=[];$cardByUser=[];
     $workDays=array_filter(array_map('trim',explode(',',strtoupper((string)($s['WORKING_DAYS']??'SUN,MON,TUE,WED,THU')))));
-    $holidayDates=[];
-    if(function_exists('public_holidays_safe')){
-        foreach(public_holidays_safe($from,$to) as $holiday)$holidayDates[date_key($holiday['tarikh']??'')]=true;
-    }
+    $holidayDates=holiday_public_dates($from,$to);
     $workingDays=0;
     foreach($days as $day) {
         if(in_array(strtoupper(date('D',strtotime($day))),$workDays,true)&&!isset($holidayDates[$day]))$workingDays++;
@@ -113,29 +110,26 @@ function mysql_monthly_report_sections(array $admin,string $from,string $to):arr
             $rec=attendance_public($r,$sch);
             $in=$rec['inTime']??'';$out=$rec['outTime']??'';
             $in2=$rec['inTime2']??'';$out2=$rec['outTime2']??'';
-            $schoolHoliday=!isset($holidayDates[$day])?school_holiday_for_user($user,$day,$schoolHolidays):null;
-            $absent=false;$absenceReason='';
-            if(!$in && !$in2 && !$schoolHoliday){
-                foreach($absentByUser[$email]??[] as $a)
-                    if($a['startDate']<=$day && $a['endDate']>=$day){
-                        $absent=true;
-                        $absenceReason=trim((string)($a['type']??''));
-                        $note=trim((string)($a['note']??''));
-                        if($note!=='')$absenceReason.=' — '.substr($note,0,75);
-                        break;
-                    }
+            $holiday=holiday_for_user($user,$day,$holidayDates,$schoolHolidays);
+            $hasPunch=$in!==''||$out!==''||$in2!==''||$out2!=='';
+            $request=holiday_active_request($requestsByUser[$email]??[],$day);
+            $requestMode=$request?($request['mode']==='KEBERADAAN'?'KEBERADAAN':'TIDAK HADIR'):'';
+            $absent=!$hasPunch&&$requestMode==='TIDAK HADIR'&&$request['status']==='DILULUSKAN';
+            $absenceReason=$request?trim((string)($request['type']??'')):'';
+            if($request){
+                $note=trim((string)($request['note']??''));
+                if($note!=='')$absenceReason.=' — '.substr($note,0,75);
+                if($request['status']==='MENUNGGU')$absenceReason.=' — MENUNGGU KELULUSAN';
             }
-            $status=trim((string)($rec['status']??''));
-            if(!$in && !$in2) $status=$schoolHoliday?'CUTI SEKOLAH':($absent?'TIDAK HADIR':'BELUM HADIR');
             $inReference=(string)($sch['s1In']??'07:30');
             // Only the FINAL actual departure is compared, including optional
             // second-session punch. Thursday WBF overrides the ordinary OUT.
             $finalOut=$out2!==''?$out2:$out;
             $ordinaryOut=(string)($out2!==''?(($sch['s2Out']??'')?:($sch['s1Out']??'16:30')):($sch['s1Out']??'16:30'));
             $outReference=mysql_monthly_wbf_out_reference($user,$s,$day,$in,$ordinaryOut);
-            $late=!$schoolHoliday && $in!=='' && $in>$inReference;
-            $early=!$schoolHoliday && $finalOut!=='' && $finalOut<$outReference;
-            if($in!==''||$in2!=='')$stats[$email]['hadir']++;
+            $late=!$holiday && $in!=='' && $in>$inReference;
+            $early=!$holiday && $finalOut!=='' && $finalOut<$outReference;
+            if($hasPunch)$stats[$email]['hadir']++;
             if($late){
                 $stats[$email]['lewat']++;
                 $stats[$email]['lewatMin']+=max(0,(int)floor((strtotime('2000-01-01 '.$in)-strtotime('2000-01-01 '.$inReference))/60));
@@ -145,7 +139,7 @@ function mysql_monthly_report_sections(array $admin,string $from,string $to):arr
                 $stats[$email]['awalMin']+=max(0,(int)floor((strtotime('2000-01-01 '.$outReference)-strtotime('2000-01-01 '.$finalOut))/60));
             }
             if($absent)$stats[$email]['tidakHadir']++;
-            if(!$schoolHoliday && !$absent && !$in && !$in2)$stats[$email]['belum']++;
+            if(!$holiday && !$request && !$hasPunch && in_array(strtoupper(date('D',strtotime($day))),$workDays,true))$stats[$email]['belum']++;
             if($late||$early){
                 $requests=$requestsByUser[$email]??[];
                 $lateExplanation=$late?mysql_monthly_exception_explanation($requests,$day,'LEWAT',$inReference,$in):'';
@@ -155,10 +149,10 @@ function mysql_monthly_report_sections(array $admin,string $from,string $to):arr
             }
             $cell=($in?:'--').'/'.($out?:'--');
             if($in2!==''||$out2!=='')$cell.=';'.($in2?:'--').'/'.($out2?:'--');
-            if(!$in && !$in2){
+            if(!$hasPunch){
                 $dayOfWeek=strtoupper(date('D',strtotime($day)));
-                $cell=$schoolHoliday?'CUTI SEKOLAH':($absent?('TIDAK HADIR'.($absenceReason!==''?'|'.$absenceReason:'')):(isset($holidayDates[$day])?'CUTI UMUM':
-                    (!in_array($dayOfWeek,$workDays,true)?'HUJUNG MINGGU':'BELUM HADIR')));
+                $cell=$requestMode?($requestMode.($absenceReason!==''?'|'.$absenceReason:'')):
+                    ($holiday['status']??(!in_array($dayOfWeek,$workDays,true)?'HUJUNG MINGGU':'BELUM HADIR'));
             }elseif($late||$early) {
                 $cell.=($late&&$early?'|LEWAT / BALIK AWAL':($late?'|LEWAT':'|BALIK AWAL'));
             }
