@@ -77,6 +77,7 @@ $GLOBALS['saved']=[[
 $GLOBALS['emails']=[];
 $GLOBALS['historyReads']=[];
 function rows(string $sql,array $args=[]):array {
+    if(str_contains($sql,'FROM cuti_sekolah'))return [];
     if(str_contains($sql,'FROM pengguna'))return array_values($GLOBALS['users']);
     if(str_contains($sql,'FROM tidak_hadir'))return $GLOBALS['requests'];
     if(str_contains($sql,'FROM sejarah_jadual')){
