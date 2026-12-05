@@ -11,6 +11,7 @@ function pull_fn(string $start,string $end,string $code):string {
 $GLOBALS['dbReads']=[];
 function rows(string $sql,array $params=[]):array {
     $GLOBALS['dbReads'][]=$sql;
+    if(str_contains($sql,'FROM cuti_sekolah'))return [];
     if(str_contains($sql,'FROM pengguna'))return [
         ['emel'=>'admin@example.test','jawatan'=>'Pengetua','aktif'=>1,'nama'=>'Administrator'],
         ['emel'=>'teacher@example.test','jawatan'=>'Guru','aktif'=>1,'nama'=>'Teacher'],

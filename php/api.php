@@ -736,6 +736,9 @@ function punch_card(array $u,string $month): array {
     foreach($byDay as &$r){
         $reviewItems=[];
         foreach($reviewByDate[$r['date']]??[] as $rev) {
+            if(str_starts_with((string)($rev['id']??''),'SW-MYSQL-')
+                && holiday_auto_review_pending($rev)
+                && (isset($holidays[$r['date']])||school_holiday_for_user($u,$r['date'],$schoolHolidays)))continue;
             $reviewer=strtolower(trim((string)($rev['disemakoleh']??'')));
             $reviewerData=$reviewerInfo($reviewer);
             $reviewItems[]=[
@@ -901,6 +904,8 @@ function submit_absence(array $u,array $p): array {
 function time_reviews(string $from,string $to): array {
     $from=valid_day($from);$to=valid_day($to);if($from>$to)throw new InvalidArgumentException('Tempoh tidak sah.');
     $r=rows('SELECT * FROM semakan_waktu WHERE tarikh BETWEEN ? AND ? ORDER BY tarikh DESC',[$from,$to]);
+    require_once __DIR__.'/school_holidays.php';
+    $r=holiday_filter_pending_reviews($r);
 
     // Display the actual reviewer's job title (e.g. Pengetua), not the
     // generic "Pentadbir Sistem" label. Look up titles in one batched query.

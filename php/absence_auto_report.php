@@ -26,7 +26,7 @@ function mysql_auto_unexplained_absence_rows(string $from,string $to,array $acti
 
     // Only persisted auto-trigger records. Never derive auto absence solely
     // from a missing punch because the daily cutoff may not have passed.
-    $physical=rows("SELECT tarikh,emel,nama,kategori,sumber,status,masuk,masuk2,_row_id
+    $physical=rows("SELECT tarikh,emel,nama,kategori,sumber,status,masuk,balik,masuk2,balik2,_row_id
         FROM kehadiran
         WHERE tarikh BETWEEN ? AND ?
           AND sumber='AUTO_TIDAK_HADIR'
@@ -40,7 +40,7 @@ function mysql_auto_unexplained_absence_rows(string $from,string $to,array $acti
         $date=date_key($r['tarikh']??'');
         $email=strtolower(trim((string)($r['emel']??'')));
         if(!$date||!isset($employees[$email])||$date<$from||$date>$to)continue;
-        if(time_text($r['masuk']??'')!==''||time_text($r['masuk2']??'')!=='')continue;
+        if(time_text($r['masuk']??'')!==''||time_text($r['balik']??'')!==''||time_text($r['masuk2']??'')!==''||time_text($r['balik2']??'')!=='')continue;
         $alreadyExplained=false;
         foreach($covered[$email]??[] as [$start,$end]){
             if($start<=$date&&$end>=$date){$alreadyExplained=true;break;}

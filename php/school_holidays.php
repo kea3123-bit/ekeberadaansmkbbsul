@@ -69,3 +69,28 @@ function holiday_active_request(array $requests,string $date): ?array {
     }
     return $presence;
 }
+
+/** Only unattended automatically generated reviews are suppressible.
+ * Retain submitted explanations, manual/imported reviews and final decisions.
+ */
+function holiday_auto_review_pending(array $r): bool {
+    return str_starts_with((string)($r['id']??''),'SW-MYSQL-')
+        && in_array(strtoupper(trim((string)($r['statussemakan']??''))),['','BELUM DIAMBIL MAKLUM'],true)
+        && trim((string)($r['sebabpengguna']??''))==='';
+}
+function holiday_filter_pending_reviews(array $reviews): array {
+    $dates=[];
+    foreach($reviews as $r){
+        if(!holiday_auto_review_pending($r))continue;
+        $d=date_key($r['tarikh']??'');
+        if(preg_match('/^20\d\d-\d\d-\d\d$/',$d))$dates[]=$d;
+    }
+    if(!$dates)return $reviews;
+    $publicDates=holiday_public_dates(min($dates),max($dates));
+    $schoolHolidays=school_holidays_safe(min($dates),max($dates));
+    return array_values(array_filter($reviews,static function($r) use($publicDates,$schoolHolidays){
+        if(!holiday_auto_review_pending($r))return true;
+        $date=date_key($r['tarikh']??'');
+        return !holiday_for_user($r,$date,$publicDates,$schoolHolidays);
+    }));
+}

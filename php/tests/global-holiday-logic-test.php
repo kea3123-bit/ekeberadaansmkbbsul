@@ -61,4 +61,13 @@ ck($staff[2]==='CUTI UMUM','Public holiday applies to AKP');
 ck($report[0]['rows'][0][3]===1,'Teacher working days exclude both holidays');
 ck($report[0]['rows'][1][3]===3,'AKP working days exclude public holiday only');
 ck($report[3]['rows'][0][7]===1,'Only ordinary missing day counts as Belum Hadir');
+$reviews=[
+ ['id'=>'SW-MYSQL-public','tarikh'=>'2026-12-07','kategori'=>'AKP','statussemakan'=>'BELUM DIAMBIL MAKLUM'],
+ ['id'=>'SW-MYSQL-school','tarikh'=>'2026-12-08','kategori'=>'PPP','statussemakan'=>'BELUM DIAMBIL MAKLUM'],
+ ['id'=>'SW-MYSQL-work','tarikh'=>'2026-12-08','kategori'=>'AKP','statussemakan'=>'BELUM DIAMBIL MAKLUM'],
+ ['id'=>'SW-MYSQL-explained','tarikh'=>'2026-12-07','kategori'=>'PPP','statussemakan'=>'BELUM DIAMBIL MAKLUM','sebabpengguna'=>'Sebab asal'],
+ ['id'=>'SW-MYSQL-reviewed','tarikh'=>'2026-12-07','kategori'=>'PPP','statussemakan'=>'DIAMBIL MAKLUM'],
+ ['id'=>'SW-imported','tarikh'=>'2026-12-07','kategori'=>'PPP','statussemakan'=>'BELUM DIAMBIL MAKLUM']
+];
+ck(array_column(holiday_filter_pending_reviews($reviews),'id')===['SW-MYSQL-work','SW-MYSQL-explained','SW-MYSQL-reviewed','SW-imported'],'Filter only unexplained automatic holiday reviews; preserve audited history');
 echo "GLOBAL_HOLIDAY_LOGIC_OK\n";
