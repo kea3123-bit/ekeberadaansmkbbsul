@@ -2,7 +2,16 @@
 declare(strict_types=1);
 /** Admin-only MySQL maintenance. Does not read Google Sheets. */
 function public_holidays_mysql(): array {
-    return rows('SELECT tarikh AS date,nama AS name,jenis AS type,sumber AS source FROM cuti_umum WHERE (aktif=1 OR aktif IS NULL) ORDER BY tarikh DESC LIMIT 500');
+    $items=rows('SELECT tarikh AS date,nama AS name,jenis AS type,sumber AS source FROM cuti_umum WHERE (aktif=1 OR aktif IS NULL) ORDER BY tarikh DESC LIMIT 500');
+    // Legacy imported tables may contain repeated dates. Only de-duplicate
+    // the display; leave historical data untouched for auditability.
+    $seen=[];$out=[];
+    foreach($items as $item){
+        $day=(string)($item['date']??'');
+        if($day===''||isset($seen[$day]))continue;
+        $seen[$day]=true;$out[]=$item;
+    }
+    return $out;
 }
 function admin_add_public_holiday(array $admin,array $entry): array {
     $date=valid_day((string)($entry['date']??''));
