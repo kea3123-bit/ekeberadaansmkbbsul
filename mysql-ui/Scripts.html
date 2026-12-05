@@ -1474,8 +1474,8 @@ const state = {
     if(start>end)return '<tr><td colspan="7" class="pc-empty">Tiada tarikh untuk bahagian ini.</td></tr>';
     for(let day=start;day<=end;day++){
       const r=byDay.get(day)||{},status=String(r.status||'').trim().toUpperCase();
-      const cls=status==='PUBLIC_HOLIDAY'?'pc-row-holiday':status==='TIDAK HADIR'?'pc-row-absent':status==='WEEKEND'?'pc-row-weekend':(status.includes('LEWAT')||status.includes('BALIK AWAL'))?'pc-row-lewat':status==='HADIR'?'pc-row-hadir':'';
-      if(status==='PUBLIC_HOLIDAY'){const label=String(r.reason||'CUTI UMUM').trim();html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-holiday-full"><span class="pc-holiday-label">CUTI UMUM</span><span class="pc-holiday-reason">${esc(label)}</span></td></tr>`;continue;}if(status==='WEEKEND'){const label=String(r.reason||'').trim().toUpperCase()||'CUTI';html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-weekend-full"><span>${esc(label)}</span></td></tr>`;continue;}
+      const cls=(status==='PUBLIC_HOLIDAY'||status==='SCHOOL_HOLIDAY')?'pc-row-holiday':status==='TIDAK HADIR'?'pc-row-absent':status==='WEEKEND'?'pc-row-weekend':(status.includes('LEWAT')||status.includes('BALIK AWAL'))?'pc-row-lewat':status==='HADIR'?'pc-row-hadir':'';
+      if(status==='PUBLIC_HOLIDAY'||status==='SCHOOL_HOLIDAY'){const label=String(r.reason||(status==='SCHOOL_HOLIDAY'?'CUTI SEKOLAH':'CUTI UMUM')).trim();html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-holiday-full"><span class="pc-holiday-label">CUTI UMUM</span><span class="pc-holiday-reason">${esc(label)}</span></td></tr>`;continue;}if(status==='WEEKEND'){const label=String(r.reason||'').trim().toUpperCase()||'CUTI';html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-weekend-full"><span>${esc(label)}</span></td></tr>`;continue;}
       if(status==='TIDAK HADIR'){const reason=String(r.reason||'').trim(),detail=reason&&reason.toUpperCase()!=='TIDAK HADIR'?reason:'TIADA PENJELASAN';html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="5" class="pc-absence-full"><span class="pc-absence-label">TIDAK HADIR</span><span class="pc-absence-reason">${esc(detail)}</span></td><td class="pc-sign">${cardChiefMark(r)}</td></tr>`;continue;}
       const reviews=r.reviewItems||[], flagged=(type,session)=>reviews.some(x=>String(x.type||'').toUpperCase()===type&&Number(x.session||1)===session);
       const adminEdited=new Set((Array.isArray(r.adminEditedFields)?r.adminEditedFields:[]).map(x=>String(x||'').toUpperCase()));
@@ -1946,8 +1946,8 @@ function ensureAbsenceManageTableLayout(){
 
   function renderAdmin(){
     const a=state.admin;if(!a)return;document.getElementById('reportDate').value=a.date;
-    document.getElementById('summaryCards').innerHTML=[['Jumlah',a.summary.total],['Hadir',a.summary.hadir],['Lewat',a.summary.lewat],['Balik Awal',a.summary.balikAwal||0],['Tidak hadir',a.summary.tidakHadir],['Belum hadir',a.summary.belumHadir],['Cuti Umum',a.summary.cutiUmum||0]].map(x=>`<div class="summary-card"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
-    fillSettings(a.settings);renderPhotoSyncStatus();renderPublicHolidays();applyReportFilters();applyUserFilters();
+    document.getElementById('summaryCards').innerHTML=[['Jumlah',a.summary.total],['Hadir',a.summary.hadir],['Cuti Sekolah',a.summary.cutiSekolah||0],['Lewat',a.summary.lewat],['Balik Awal',a.summary.balikAwal||0],['Tidak hadir',a.summary.tidakHadir],['Belum hadir',a.summary.belumHadir],['Cuti Umum',a.summary.cutiUmum||0]].map(x=>`<div class="summary-card"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
+    fillSettings(a.settings);renderPhotoSyncStatus();renderPublicHolidays();renderSchoolHolidays();applyReportFilters();applyUserFilters();
   }
 
   function applyReportFilters(){
@@ -2101,7 +2101,7 @@ function ensureAbsenceManageTableLayout(){
       const n=document.getElementById('publicHolidayName');if(n)n.value='';
       renderPublicHolidays();state.myCardLoaded=false;state.myCardData=null;state.adminCardData=null;
       toast(`Cuti umum ${date} ditambah untuk semua pengguna.`,4200);
-    }catch(e){handleServerError(e);}
+    }catch(e){toast('Gagal tambah cuti umum: '+String(e?.message||e),6500);}
   }
   async function deletePublicHoliday(date,name){
     if(!confirm(`Buang ${name||'cuti umum'} pada ${date}?\n\nPerubahan ini akan digunakan untuk semua pengguna.`))return;
@@ -2110,6 +2110,36 @@ function ensureAbsenceManageTableLayout(){
       if(state.admin)state.admin.publicHolidays=r.holidays||[];
       renderPublicHolidays();state.myCardLoaded=false;state.myCardData=null;state.adminCardData=null;
       toast(`Cuti umum ${date} dibuang.`,4200);
+    }catch(e){handleServerError(e);}
+  }
+
+  function renderSchoolHolidays(){
+    const host=document.getElementById('schoolHolidayList');if(!host)return;
+    const rows=(state.admin?.schoolHolidays||[]).slice().sort((a,b)=>String(a.startDate||'').localeCompare(String(b.startDate||'')));
+    host.innerHTML=rows.length?rows.map(h=>`<div class="public-holiday-item"><div class="public-holiday-date">${esc(h.startDate||'')} – ${esc(h.endDate||'')}</div><div><b>${esc(h.name||'Cuti Sekolah')}</b><small>PPP & Praktikum · Guru hadir tetap boleh punch</small></div><button type="button" class="action-link warn-link" onclick="deleteSchoolHoliday(${Number(h.id)||0})">Buang</button></div>`).join(''):'<div class="public-holiday-empty">Tiada cuti sesi persekolahan ditetapkan.</div>';
+  }
+  async function addSchoolHoliday(){
+    const startDate=document.getElementById('schoolHolidayStart')?.value||'';
+    const endDate=document.getElementById('schoolHolidayEnd')?.value||'';
+    const name=String(document.getElementById('schoolHolidayName')?.value||'').trim();
+    if(!startDate||!endDate||!name)return toast('Isi tarikh mula, akhir dan nama cuti sekolah.',4200);
+    if(endDate<startDate)return toast('Tarikh akhir mesti selepas atau sama dengan tarikh mula.',4200);
+    try{
+      const r=await runServer('adminAddSchoolHoliday',state.token,{startDate,endDate,name});
+      if(state.admin)state.admin.schoolHolidays=r.schoolHolidays||[];
+      document.getElementById('schoolHolidayName').value='';
+      renderSchoolHolidays();invalidateClientCache('myCard','adminCard','absencePublic');
+      toast('Cuti sesi persekolahan berjaya ditambah.',4200);
+    }catch(e){handleServerError(e);}
+  }
+  async function deleteSchoolHoliday(id){
+    const item=(state.admin?.schoolHolidays||[]).find(h=>Number(h.id)===Number(id));
+    if(!item||!confirm(`Buang ${item.name} (${item.startDate} hingga ${item.endDate})?`))return;
+    try{
+      const r=await runServer('adminDeleteSchoolHoliday',state.token,id);
+      if(state.admin)state.admin.schoolHolidays=r.schoolHolidays||[];
+      renderSchoolHolidays();invalidateClientCache('myCard','adminCard','absencePublic');
+      toast('Cuti sesi persekolahan dibuang.',4200);
     }catch(e){handleServerError(e);}
   }
 
