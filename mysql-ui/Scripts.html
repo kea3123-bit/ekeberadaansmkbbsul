@@ -2117,7 +2117,7 @@ function ensureAbsenceManageTableLayout(){
   function renderSchoolHolidays(){
     const host=document.getElementById('schoolHolidayList');if(!host)return;
     const rows=(state.admin?.schoolHolidays||[]).slice().sort((a,b)=>String(a.startDate||'').localeCompare(String(b.startDate||'')));
-    host.innerHTML=rows.length?rows.map(h=>`<div class="public-holiday-item"><div class="public-holiday-date">${esc(h.startDate||'')} – ${esc(h.endDate||'')}</div><div><b>${esc(h.name||'Cuti Sekolah')}</b><small>PPP & Praktikum · Guru hadir tetap boleh punch</small></div><button type="button" class="action-link warn-link" onclick="deleteSchoolHoliday(${Number(h.id)||0})">Buang</button></div>`).join(''):'<div class="public-holiday-empty">Tiada cuti sesi persekolahan ditetapkan.</div>';
+    host.innerHTML=rows.length?rows.map(h=>`<div class="public-holiday-item"><div class="public-holiday-date">${esc(h.startDate||'')} – ${esc(h.endDate||'')}</div><div><b>${esc(h.name||'Cuti Sekolah')}</b><small>PPP, Praktikum & Pengurusan (kecuali Pengetua) · Boleh punch</small></div><button type="button" class="action-link warn-link" onclick="deleteSchoolHoliday(${Number(h.id)||0})">Buang</button></div>`).join(''):'<div class="public-holiday-empty">Tiada cuti sesi persekolahan ditetapkan.</div>';
   }
   async function addSchoolHoliday(){
     const startDate=document.getElementById('schoolHolidayStart')?.value||'';

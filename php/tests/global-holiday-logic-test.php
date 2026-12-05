@@ -70,4 +70,23 @@ $reviews=[
  ['id'=>'SW-imported','tarikh'=>'2026-12-07','kategori'=>'PPP','statussemakan'=>'BELUM DIAMBIL MAKLUM']
 ];
 ck(array_column(holiday_filter_pending_reviews($reviews),'id')===['SW-MYSQL-work','SW-MYSQL-explained','SW-MYSQL-reviewed','SW-imported'],'Filter only unexplained automatic holiday reviews; preserve audited history');
+$pk=['emel'=>'pk@example.test','nama'=>'PK','kategori'=>'Pengurusan','jawatan'=>'Penolong Kanan HEM','aktif'=>1];
+$principal=['emel'=>'principal@example.test','nama'=>'Pengetua','kategori'=>'Pengurusan','jawatan'=>'Pengetua','aktif'=>1];
+ck(holiday_for_user($pk,'2026-12-08',$public,$school)['status']==='CUTI SEKOLAH','Non-principal management school break');
+ck(holiday_for_user($principal,'2026-12-08',$public,$school)===null,'Principal still on duty');
+ck(holiday_for_user($principal,'2026-12-07',$public,$school)['status']==='CUTI UMUM','Principal public holiday');
+$GLOBALS['staff']=[$pk,$principal];
+$GLOBALS['attendance']=[$auto($pk,'2026-12-08'),$auto($principal,'2026-12-08')];
+$GLOBALS['requests']=[];
+ck(array_column(mysql_auto_unexplained_absence_rows('2026-12-08','2026-12-08',[]),'email')===[$principal['emel']],'Only principal automatic absence retained');
+ck(!ek_reason_incidents($punch($pk,'2026-12-08'),$pk,settings_raw(),[],$public,$school),'Management holiday no penalties');
+ck(count(ek_reason_incidents($punch($principal,'2026-12-08'),$principal,settings_raw(),[],$public,$school))===2,'Principal still subject to penalties');
+$report=mysql_monthly_report_sections([], '2026-12-08','2026-12-08');
+ck($report[0]['rows'][0][3]===0&&$report[0]['rows'][1][3]===1,'Management working days respect job title');
+ck($report[2]['rows'][0][2]==='CUTI SEKOLAH'&&$report[2]['rows'][1][2]!=='CUTI SEKOLAH','Management monthly cells');
+$managementReviews=[
+ ['id'=>'SW-MYSQL-pk','tarikh'=>'2026-12-08','kategori'=>'Pengurusan','jawatan'=>'Penolong Kanan HEM','statussemakan'=>'BELUM DIAMBIL MAKLUM'],
+ ['id'=>'SW-MYSQL-principal','tarikh'=>'2026-12-08','kategori'=>'Pengurusan','jawatan'=>'Pengetua','statussemakan'=>'BELUM DIAMBIL MAKLUM']
+];
+ck(array_column(holiday_filter_pending_reviews($managementReviews),'id')===['SW-MYSQL-principal'],'Management review preserves principal incident');
 echo "GLOBAL_HOLIDAY_LOGIC_OK\n";
