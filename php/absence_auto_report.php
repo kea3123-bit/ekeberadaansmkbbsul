@@ -34,6 +34,7 @@ function mysql_auto_unexplained_absence_rows(string $from,string $to,array $acti
         ORDER BY _row_id",[$from,$to]);
     require_once __DIR__.'/school_holidays.php';
     $schoolHolidays=school_holidays_safe($from,$to);
+    $publicDates=holiday_public_dates($from,$to);
     $byStaffDate=[];
     foreach($physical as $r){
         $date=date_key($r['tarikh']??'');
@@ -46,7 +47,7 @@ function mysql_auto_unexplained_absence_rows(string $from,string $to,array $acti
         }
         if($alreadyExplained)continue;
         $u=$employees[$email];
-        if(school_holiday_for_user($u,$date,$schoolHolidays))continue;
+        if(holiday_for_user($u,$date,$publicDates,$schoolHolidays))continue;
         $key=$date.'|'.$email;
         $byStaffDate[$key]=[
             'id'=>'AUTO-'.str_replace('-','',$date).'-'.substr(hash('sha256',$email),0,12),

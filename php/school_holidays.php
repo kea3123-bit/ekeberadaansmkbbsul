@@ -33,3 +33,39 @@ function school_holiday_for_user(array $user,string $date,?array $holidays=null)
     }
     return null;
 }
+
+/** Public holidays cover all categories; term holidays cover only eligible users.
+ * Pass a date-indexed public calendar and school range to avoid queries in loops.
+ */
+function holiday_public_dates(string $from,string $to): array {
+    $dates=[];
+    // Production loads _lib.php; standalone regression fixtures may omit it.
+    if(function_exists('public_holidays_safe')){
+        foreach(public_holidays_safe($from,$to) as $holiday){
+            $day=date_key($holiday['tarikh']??'');
+            if($day!=='')$dates[$day]=$holiday;
+        }
+    }
+    return $dates;
+}
+function holiday_for_user(array $user,string $date,?array $publicDates=null,?array $schoolHolidays=null): ?array {
+    if($publicDates===null)$publicDates=holiday_public_dates($date,$date);
+    if(isset($publicDates[$date])){
+        return ['status'=>'CUTI UMUM','source'=>'CUTI_UMUM','name'=>(string)($publicDates[$date]['nama']??'CUTI UMUM')];
+    }
+    $school=school_holiday_for_user($user,$date,$schoolHolidays);
+    if($school)return ['status'=>'CUTI SEKOLAH','source'=>'CUTI_SEKOLAH','name'=>(string)($school['name']??'CUTI SEKOLAH')];
+    return null;
+}
+/** Select the active request that would occupy a no-punch card cell. */
+function holiday_active_request(array $requests,string $date): ?array {
+    $presence=null;
+    foreach($requests as $request){
+        if(!in_array(strtoupper((string)($request['status']??'')),['MENUNGGU','DILULUSKAN'],true))continue;
+        if(($request['startDate']??'')>$date||($request['endDate']??'')<$date)continue;
+        $mode=strtoupper((string)($request['mode']??''));
+        if($mode==='TIDAK_HADIR')return $request;
+        if($mode==='KEBERADAAN'&&$presence===null)$presence=$request;
+    }
+    return $presence;
+}

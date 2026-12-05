@@ -30,6 +30,9 @@ function mysql_time_review_jobs():array {
         // Use the same dated schedule + WBF rules as the user's reason popup.
         // A row with source AUTO_TIDAK_HADIR may later receive a real punch.
         require_once __DIR__.'/time_exception_reasons.php';
+        require_once __DIR__.'/school_holidays.php';
+        $publicDates=holiday_public_dates(min($dates),max($dates));
+        $schoolHolidays=school_holidays_safe(min($dates),max($dates));
         $histories=[];
         // Keep exemptions aligned with the user's reason notification; a
         // matching pending/approved absence/presence must not generate a review.
@@ -68,7 +71,7 @@ function mysql_time_review_jobs():array {
                 $person=$employees[$email];
                 if(!array_key_exists($email,$histories))
                     $histories[$email]=ek_reason_schedule_history($person);
-                foreach(ek_reason_incidents($r,$person,$s,$histories[$email]) as $incident){
+                foreach(ek_reason_incidents($r,$person,$s,$histories[$email],$publicDates,$schoolHolidays) as $incident){
                     $type=$incident['type'];
                     $session=(int)$incident['session'];
                     $clock=$incident['recordTime'];
