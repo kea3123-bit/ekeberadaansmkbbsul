@@ -604,7 +604,7 @@ function punch_card(array $u,string $month): array {
         if ($date<$systemStart) continue;
         $row=$byDay[$day]??$empty($day,$date);
         if ($isRecorded($row)) {
-            if(holiday_for_user($u,$date,$holidays,$schoolHolidays)){
+            if(isset($holidays[$date])||school_holiday_for_user($u,$date,$schoolHolidays)){
                 $row['status']='HADIR';$row['statusFlags']=[];$byDay[$day]=$row;
             }
             continue;
