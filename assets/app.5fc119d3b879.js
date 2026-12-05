@@ -1979,7 +1979,7 @@ function ensureAbsenceManageTableLayout(){
 
   function renderAdmin(){
     const a=state.admin;if(!a)return;document.getElementById('reportDate').value=a.date;
-    document.getElementById('summaryCards').innerHTML=[['Jumlah',a.summary.total],['Hadir',a.summary.hadir],['Cuti Sekolah',a.summary.cutiSekolah||0],['Lewat',a.summary.lewat],['Balik Awal',a.summary.balikAwal||0],['Tidak hadir',a.summary.tidakHadir],['Belum hadir',a.summary.belumHadir],['Cuti Umum',a.summary.cutiUmum||0]].map(x=>`<div class="summary-card"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
+    document.getElementById('summaryCards').innerHTML=[['Jumlah',a.summary.total],['Hadir',a.summary.hadir],['Cuti Sekolah',a.summary.cutiSekolah||0],['Keberadaan',a.summary.keberadaan||0],['Lewat',a.summary.lewat],['Balik Awal',a.summary.balikAwal||0],['Tidak hadir',a.summary.tidakHadir],['Belum hadir',a.summary.belumHadir],['Cuti Umum',a.summary.cutiUmum||0]].map(x=>`<div class="summary-card"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
     fillSettings(a.settings);renderPhotoSyncStatus();renderPublicHolidays();renderSchoolHolidays();applyReportFilters();applyUserFilters();
   }
 
