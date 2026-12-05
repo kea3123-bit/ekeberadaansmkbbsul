@@ -675,7 +675,7 @@ function punch_card(array $u,string $month): array {
                 $row['status']=$requestMode==='TIDAK_HADIR'?'TIDAK HADIR':'KEBERADAAN';
                 $row['source']=$requestMode;
                 $row['editedBy']=$request['reviewedBy']??'';
-                $row['reason']=$reason;
+                $row['reason']=substr($reason,strlen($label)+2);
                 unset($row['holiday']);
             }
             $byDay[$day]=$row;
