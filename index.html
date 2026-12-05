@@ -408,8 +408,8 @@
               <div class="filter-bar report-filter-bar">
                 <label class="search-box span-search">Carian dinamik<input id="reportSearch" type="search" placeholder="Nama, emel, kategori, status, sumber, sebab..." oninput="applyReportFilters()"></label>
                 <label>Kategori<select id="reportCategoryFilter" onchange="applyReportFilters()"><option value="">Semua</option><option>Pengurusan</option><option>PPP</option><option>AKP</option><option>Praktikum</option><option>MySTEP</option></select></label>
-                <label>Status<select id="reportStatusFilter" onchange="applyReportFilters()"><option value="">Semua</option><option>HADIR</option><option>LEWAT</option><option>BALIK AWAL</option><option>TIDAK HADIR</option><option>BELUM HADIR</option><option>CUTI UMUM</option></select></label>
-                <label>Sumber<select id="reportSourceFilter" onchange="applyReportFilters()"><option value="">Semua</option><option>GPS</option><option>TEST</option><option>ADMIN</option><option>TIDAK_HADIR</option></select></label>
+                <label>Status<select id="reportStatusFilter" onchange="applyReportFilters()"><option value="">Semua</option><option>HADIR</option><option>LEWAT</option><option>BALIK AWAL</option><option>TIDAK HADIR</option><option>BELUM HADIR</option><option>CUTI UMUM</option><option>CUTI SEKOLAH</option><option>KEBERADAAN</option></select></label>
+                <label>Sumber<select id="reportSourceFilter" onchange="applyReportFilters()"><option value="">Semua</option><option>GPS</option><option>TEST</option><option>ADMIN</option><option>TIDAK_HADIR</option><option>CUTI_UMUM</option><option>CUTI_SEKOLAH</option><option>KEBERADAAN</option></select></label>
                 <div class="filter-count" id="reportFilterCount">0 rekod</div>
               </div>
               <div class="table-wrap"><table><thead><tr><th class="sortable-th"><button type="button" class="table-sort-btn" onclick="toggleTableSort('report','name')">Nama <span id="sort-report-name" class="sort-indicator">↕</span></button></th><th>Jawatan / Kategori</th><th class="sortable-th"><button type="button" class="table-sort-btn" onclick="toggleTableSort('report','status')">Status <span id="sort-report-status" class="sort-indicator">↕</span></button></th><th class="sortable-th"><button type="button" class="table-sort-btn" onclick="toggleTableSort('report','in')">Masuk 1 <span id="sort-report-in" class="sort-indicator">↕</span></button></th><th>Keluar 1</th><th>Masuk 2</th><th>Keluar 2</th><th>Sumber / Sebab</th><th>Tindakan</th></tr></thead><tbody id="reportRows"></tbody></table></div>
@@ -579,7 +579,7 @@
 
   <div id="modal" class="modal hidden" onclick="if(event.target===this) closeModal()"><div class="modal-card"><button class="modal-close" onclick="closeModal()">×</button><div id="modalContent"></div></div></div>
   <div id="toast" class="toast hidden"></div>
-  <script defer src="./assets/app.5fc119d3b879.js?v=card-priority-20261205"></script>
+  <script defer src="./assets/app.5fc119d3b879.js?v=global-holiday-20261206"></script>
 <script>
 (() => {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
