@@ -10,6 +10,7 @@ function mysql_active_requests_on(string $date):array{return $GLOBALS['requests'
 function time_text($x):string{return (string)$x;}
 function excel_number($x):float{return 123.5;}
 function rows(string $sql,array $args=[]):array {
+    if(str_contains($sql,'FROM cuti_sekolah'))return [];
   if(str_contains($sql,'FROM kehadiran'))return $GLOBALS['punch']?[$GLOBALS['punch']]:[];
   if(str_contains($sql,'FROM pengguna')&&str_contains($sql,'pentadbir'))
     return [['emel'=>'manager@example.com']];
