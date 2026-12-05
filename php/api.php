@@ -248,6 +248,12 @@ function rpc(string $fn,array $a) {
       case 'adminDeletePublicHoliday':
         $admin=require_user($a[0]??'',true);require_once __DIR__.'/admin_maintenance.php';
         return admin_delete_public_holiday($admin,(string)($a[1]??''));
+      case 'adminAddSchoolHoliday':
+        $admin=require_user($a[0]??'',true);require_once __DIR__.'/admin_maintenance.php';
+        return admin_add_school_holiday($admin,is_array($a[1]??null)?$a[1]:[]);
+      case 'adminDeleteSchoolHoliday':
+        $admin=require_user($a[0]??'',true);require_once __DIR__.'/admin_maintenance.php';
+        return admin_delete_school_holiday($admin,(int)($a[1]??0));
       case 'adminRepairAttendanceDuplicates':
         $admin=require_user($a[0]??'',true);require_once __DIR__.'/admin_maintenance.php';
         return admin_repair_attendance_duplicates($admin);
@@ -389,7 +395,7 @@ function punch_mysql(array $u,string $type,$location): array {
              .round($radiusDecision['maxRadiusM']).' m).');
     }
     $email=(string)$u['emel'];$date=today();$ip=(string)($_SERVER['REMOTE_ADDR']??'');
-    $lock='ek_punch_'.hash('sha256',$email.'|'.$date);
+    $lock='ek_punch_'.substr(hash('sha256',$email.'|'.$date),0,48);
     $got=one('SELECT GET_LOCK(?,5) AS locked',[$lock]);
     if ((int)($got['locked']??0)!==1) throw new RuntimeException('Rekod sedang diproses. Cuba lagi.');
     try {
@@ -419,16 +425,18 @@ function punch_mysql(array $u,string $type,$location): array {
         }
         $updated=attendance_row($email,$date);
         $effectiveSch=schedule_for_attendance($u,$s,$date,$updated);
+        require_once __DIR__.'/school_holidays.php';
+        $schoolHoliday=school_holiday_for_user($u,$date);
         $flags=[];$in=time_text($updated['masuk']??'');
         $out=time_text($updated['balik']??'');
         $in2=time_text($updated['masuk2']??'');
         $out2=time_text($updated['balik2']??'');
-        if ($in && $in>($effectiveSch['s1In']??'07:30')) $flags[]='LEWAT';
+        if (!$schoolHoliday && $in && $in>($effectiveSch['s1In']??'07:30')) $flags[]='LEWAT';
         // A Sesi 1 OUT followed by Sesi 2 is a break, not the final exit.
         $lastOut=$out2!==''?$out2:($in2!==''?'':$out);
         $refOut=($out2!=='' && !$effectiveSch['wbfApplied'] && !empty($effectiveSch['s2Out']))
             ?$effectiveSch['s2Out']:$effectiveSch['s1Out'];
-        if ($lastOut && $lastOut<$refOut) $flags[]='BALIK AWAL';
+        if (!$schoolHoliday && $lastOut && $lastOut<$refOut) $flags[]='BALIK AWAL';
         $status=implode(' / ',$flags)?:'HADIR';
         execute_sql('UPDATE kehadiran SET status=?,statuswaktu=? WHERE _row_id=?',
           [$status,implode('|',$flags),$updated['_row_id']]);
@@ -579,6 +587,8 @@ function punch_card(array $u,string $month): array {
     $holidayRows=public_holidays_safe($start,$end);
     $holidays=[];
     foreach($holidayRows as $h) $holidays[date_key($h['tarikh'])]=$h;
+    require_once __DIR__.'/school_holidays.php';
+    $schoolHolidays=school_holidays_safe($start,$end);
     $isRecorded=static fn($row)=>!empty($row['inTime'])||!empty($row['outTime'])||!empty($row['inTime2'])||!empty($row['outTime2']);
     $empty=static fn($day,$date)=>[
         'day'=>$day,'date'=>$date,'status'=>'','inTime'=>'','outTime'=>'',
@@ -595,6 +605,13 @@ function punch_card(array $u,string $month): array {
             $row['status']='PUBLIC_HOLIDAY';$row['source']='CUTI_UMUM';
             $row['reason']=(string)($holiday['nama']??'CUTI UMUM');
             $row['holiday']=['date'=>$date,'name'=>$row['reason'],'type'=>$holiday['jenis']??''];
+            $row['editedBy']='SISTEM';$byDay[$day]=$row;continue;
+        }
+        $schoolHoliday=school_holiday_for_user($u,$date,$schoolHolidays);
+        if($schoolHoliday){
+            $row['status']='SCHOOL_HOLIDAY';$row['source']='CUTI_SEKOLAH';
+            $row['reason']=(string)($schoolHoliday['name']??'CUTI SEKOLAH');
+            $row['holiday']=['date'=>$date,'name'=>$row['reason'],'type'=>'SEKOLAH'];
             $row['editedBy']='SISTEM';$byDay[$day]=$row;continue;
         }
         $weekday=strtoupper(date('D',strtotime($date)));
@@ -719,25 +736,31 @@ function admin_data(array $admin,string $day): array {
     $atts=rows('SELECT * FROM kehadiran WHERE tarikh=? ORDER BY _row_id',[$day]);
     $by=[];foreach($atts as $r)$by[strtolower((string)$r['emel'])]=$r;
     $requests=all_absence_rows();$report=[];$s=settings_raw();
+    require_once __DIR__.'/school_holidays.php';
+    $schoolHolidays=school_holidays_safe($day,$day);
     foreach($us as $u) {
         if (!(bool)$u['aktif']) continue;
         $p=attendance_public($by[strtolower((string)$u['emel'])]??null,schedule($u,$s));
         $absence=null;
         foreach($requests as $x) if ($x['email']===$u['emel'] && $x['startDate']<=$day&&$x['endDate']>=$day
            && $x['status']==='DILULUSKAN' && $x['mode']==='TIDAK_HADIR') {$absence=$x;break;}
-        $status=$p['status']??($absence?'TIDAK HADIR':($day<today()?'TIDAK HADIR':'BELUM HADIR'));
+        $schoolHoliday=school_holiday_for_user($u,$day,$schoolHolidays);
+        $actuallyRecorded=!!(($p['inTime']??'')||($p['outTime']??'')||($p['inTime2']??'')||($p['outTime2']??''));
+        $status=($schoolHoliday&&!$actuallyRecorded)?'CUTI SEKOLAH':
+            ($p['status']??($absence?'TIDAK HADIR':($day<today()?'TIDAK HADIR':'BELUM HADIR')));
         $report[]=['date'=>$day,'name'=>$u['nama'],'email'=>$u['emel'],'jobTitle'=>$u['jawatan']??'',
          'category'=>$u['kategori'],'status'=>$status,'inTime'=>$p['inTime']??'','outTime'=>$p['outTime']??'',
-         'inTime2'=>$p['inTime2']??'','outTime2'=>$p['outTime2']??'','source'=>$p['source']??($absence?'TIDAK_HADIR':''),
-         'reason'=>$absence['type']??'','editedBy'=>'','inIp'=>$p['inIp']??'','outIp'=>$p['outIp']??'',
+         'inTime2'=>$p['inTime2']??'','outTime2'=>$p['outTime2']??'','source'=>($schoolHoliday&&!$actuallyRecorded)?'CUTI_SEKOLAH':($p['source']??($absence?'TIDAK_HADIR':'')),
+         'reason'=>($schoolHoliday&&!$actuallyRecorded)?(string)$schoolHoliday['name']:($absence['type']??''),'editedBy'=>'','inIp'=>$p['inIp']??'','outIp'=>$p['outIp']??'',
          'inIp2'=>$p['inIp2']??'','outIp2'=>$p['outIp2']??'','ipCheck'=>$p['ipCheck']??''];
     }
-    $sum=['total'=>count($report),'hadir'=>0,'lewat'=>0,'balikAwal'=>0,'tidakHadir'=>0,'belumHadir'=>0];
+    $sum=['total'=>count($report),'hadir'=>0,'lewat'=>0,'balikAwal'=>0,'tidakHadir'=>0,'belumHadir'=>0,'cutiSekolah'=>0];
     foreach($report as $r) {
         // Keep $s as the settings array for public_settings() below.
         // Reusing it for a status string caused PHP TypeError on every admin report.
         $attendanceStatus=$r['status'];
-        if ($attendanceStatus==='TIDAK HADIR')$sum['tidakHadir']++;
+        if ($attendanceStatus==='CUTI SEKOLAH')$sum['cutiSekolah']++;
+        elseif ($attendanceStatus==='TIDAK HADIR')$sum['tidakHadir']++;
         elseif ($attendanceStatus==='BELUM HADIR')$sum['belumHadir']++;
         else {
             $isLate=strpos($attendanceStatus,'LEWAT')!==false;
@@ -753,7 +776,8 @@ function admin_data(array $admin,string $day): array {
       'settings'=>array_merge(public_settings($s),[
           'profileRootFolderId'=>(string)($s['PROFILE_ROOT_FOLDER_ID']??'')
       ]),'report'=>$report,'summary'=>$sum,
-      'publicHolidays'=>array_map(static fn($h)=>['date'=>$h['tarikh'],'name'=>$h['nama'],'type'=>$h['jenis'],'source'=>$h['sumber']],public_holidays_safe())];
+      'publicHolidays'=>array_map(static fn($h)=>['date'=>$h['tarikh'],'name'=>$h['nama'],'type'=>$h['jenis'],'source'=>$h['sumber']],public_holidays_safe()),
+      'schoolHolidays'=>school_holidays_safe()];
 }
 function all_absence_rows(): array {
     $list=rows('SELECT * FROM tidak_hadir ORDER BY _row_id DESC');
