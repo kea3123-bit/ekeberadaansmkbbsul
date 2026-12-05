@@ -9,6 +9,7 @@ function settings_raw():array{return ['WORKING_DAYS'=>'SUN,MON,TUE,WED,THU','SYS
 function public_holidays_safe(?string $a=null,?string $b=null):array{return [['tarikh'=>'2026-11-02']];}
 $GLOBALS['calls']=[];$GLOBALS['queued']=[];
 function rows(string $sql,array $args=[]):array{
+    if(str_contains($sql,'FROM cuti_sekolah'))return [];
     $GLOBALS['calls'][]=$sql;
     if(str_contains($sql,'FROM tidak_hadir'))return [
        ['emel'=>'a@example.com','tarikhmula'=>'2026-11-01','tarikhakhir'=>'2026-11-01',
