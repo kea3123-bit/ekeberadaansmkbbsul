@@ -520,7 +520,9 @@ function punch_card_chief_verification(array $row,array $absence,array $presence
     if(strpos($status,'LEWAT')!==false||strpos($status,'BALIK AWAL')!==false
        ||array_intersect(['LEWAT','BALIK AWAL'],(array)($row['statusFlags']??[])))
         return null;
-    $mode=$status==='TIDAK HADIR'?'TIDAK_HADIR':'KEBERADAAN';
+    $mode=in_array((string)($row['requestMode']??''),['TIDAK_HADIR','KEBERADAAN'],true)
+        ?(string)$row['requestMode']
+        :($status==='TIDAK HADIR'?'TIDAK_HADIR':'KEBERADAAN');
     foreach(($mode==='TIDAK_HADIR'?$absence:$presence) as $request) {
         if(($request['status']??'')!=='DILULUSKAN'
            ||($request['from']??'')>$date||($request['to']??'')<$date
@@ -560,8 +562,10 @@ function punch_card(array $u,string $month): array {
         foreach(['LEWAT','BALIK AWAL'] as $flag) {
             if ((strpos($flagText,$flag)!==false)||(strpos($storedStatus,$flag)!==false)) $flags[]=$flag;
         }
-        $status=$storedStatus==='TIDAK HADIR'?'TIDAK HADIR':
-            ($in? (count($flags)?implode(' / ',$flags):'HADIR'):$storedStatus);
+        // A real IN/OUT on any session is authoritative even if an older
+        // AUTO_TIDAK_HADIR row was left behind by the attendance scheduler.
+        $hasPunch=$in!==''||$out!==''||$in2!==''||$out2!=='';
+        $status=$hasPunch?(count($flags)?implode(' / ',$flags):'HADIR'):$storedStatus;
         $source=strtoupper(trim((string)($x['sumber']??'')));
         $editRaw=trim((string)($x['extra_aj']??''));
         $edited=$editRaw?array_values(array_intersect(
@@ -636,36 +640,60 @@ function punch_card(array $u,string $month): array {
            'startTime'=>time_text($row['masamula']??''),'endTime'=>time_text($row['masaakhir']??'')];
         if($mode==='KEBERADAAN')$presence[]=$item;else $absence[]=$item;
     }
+    // Card precedence (own, admin and printed copies):
+    // 1. Actual IN/OUT times, 2. active TIDAK_HADIR / KEBERADAAN request,
+    // 3. public/school holiday, 4. weekends / unexplained absence.
+    // Requests apply to holidays and future dates too; auto absence does not.
     $today=today();$now=time_text(now_myt());$absentAfter=time_text($s['ABSENT_AFTER']??'10:00');
     for($day=1;$day<=$days;$day++){
         $date=$month.'-'.str_pad((string)$day,2,'0',STR_PAD_LEFT);
-        if($date<$systemStart||$date>$today)continue;
-        $weekday=strtoupper(date('D',strtotime($date)));
-        if(!isset($weekDays[$weekday]))continue;
+        if($date<$systemStart)continue;
         $row=$byDay[$day]??$empty($day,$date);
-        if(in_array($row['status'],['PUBLIC_HOLIDAY','WEEKEND'],true))continue;
         $presenceReq=null;$absenceReq=null;
         foreach($presence as $x)if($x['from']<=$date&&$x['to']>=$date){$presenceReq=$x;break;}
         foreach($absence as $x)if($x['from']<=$date&&$x['to']>=$date){$absenceReq=$x;break;}
-        if($presenceReq){
-            // Latest branch enriches Kenyataan even when punched.
-            $row['presenceType']=$presenceReq['type'];
-            $row['reason']=$presenceReq['type'].' — Maklum from Pengetua';
+        $hasPunch=$isRecorded($row);
+        // Full-day TIDAK_HADIR takes priority if both request modes overlap.
+        $request=$absenceReq?:$presenceReq;
+        $requestMode=$absenceReq?'TIDAK_HADIR':($presenceReq?'KEBERADAAN':'');
+        if($request){
+            $isPending=($request['status']==='MENUNGGU');
+            $label=$requestMode==='KEBERADAAN'?'KEBERADAAN':'TIDAK HADIR';
+            $reason=$label.': '.$request['type'];
+            if($requestMode==='KEBERADAAN'&&$request['startTime']!==''&&$request['endTime']!=='')
+                $reason.=' ('.$request['startTime'].'–'.$request['endTime'].')';
+            if($isPending)$reason.=' — MENUNGGU KELULUSAN';
+            $row['requestMode']=$requestMode;
+            if($presenceReq)$row['presenceType']=$presenceReq['type'];
+            if($hasPunch){
+                // Keep every actual timestamp visible, including Sesi 2 and
+                // records on a public or school holiday. Annotate the request
+                // in Kenyataan without replacing the recorded time or status.
+                $existingReason=trim((string)($row['reason']??''));
+                $row['reason']=$existingReason!==''?$existingReason.' · '.$reason:$reason;
+            }else{
+                $row['status']=$requestMode==='TIDAK_HADIR'?'TIDAK HADIR':'KEBERADAAN';
+                $row['source']=$requestMode;
+                $row['editedBy']=$request['reviewedBy']??'';
+                $row['reason']=substr($reason,strlen($label)+2);
+                unset($row['holiday']);
+            }
+            $byDay[$day]=$row;
+            continue;
         }
-        if($isRecorded($row)||strtoupper((string)$row['status'])==='TIDAK HADIR') {
-            $byDay[$day]=$row;continue;
-        }
-        if($presenceReq) {
-            $row['status']='BELUM HADIR';$row['source']='KEBERADAAN';
-            $row['editedBy']=$presenceReq['reviewedBy'];
-            $byDay[$day]=$row;continue;
-        }
+        if($hasPunch)continue;
+        // Do not replace a holiday with an unexplained auto-absence.
+        if(in_array(strtoupper((string)($row['status']??'')),
+            ['PUBLIC_HOLIDAY','SCHOOL_HOLIDAY','WEEKEND'],true))continue;
+        $weekday=strtoupper(date('D',strtotime($date)));
+        if(!isset($weekDays[$weekday])||$date>$today)continue;
+        if(strtoupper((string)($row['status']??''))==='TIDAK HADIR')continue;
         $due=$date<$today || ($date===$today&&($absentAfter===''||$now>=$absentAfter));
-        if(!$absenceReq&&!$due)continue;
+        if(!$due)continue;
         $row['status']='TIDAK HADIR';
-        $row['source']=$absenceReq?'TIDAK_HADIR':'AUTO_TIDAK_HADIR';
-        $row['editedBy']=$absenceReq?($absenceReq['reviewedBy']?:'SISTEM'):'SISTEM';
-        $row['reason']=$absenceReq?($absenceReq['type'].($absenceReq['status']==='MENUNGGU'?' — MENUNGGU KELULUSAN':'')):'TIADA PENJELASAN';
+        $row['source']='AUTO_TIDAK_HADIR';
+        $row['editedBy']='SISTEM';
+        $row['reason']='TIADA PENJELASAN';
         $byDay[$day]=$row;
     }
 

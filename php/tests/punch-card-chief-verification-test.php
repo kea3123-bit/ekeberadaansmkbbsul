@@ -5,7 +5,9 @@ $src=file_get_contents(dirname(__DIR__).'/api.php');
 $begin=strpos($src,'function punch_card_chief_verification(');
 $end=strpos($src,'function admin_data(', $begin);
 if($begin===false||$end===false)throw new RuntimeException('Missing punch card functions');
-eval(substr($src,$begin,$end-$begin));
+$evalCode=substr($src,$begin,$end-$begin);
+$evalCode=str_replace("require_once __DIR__.'/school_holidays.php';",'',$evalCode);
+eval($evalCode);
 function ok(bool $value,string $msg):void {if(!$value)throw new RuntimeException($msg);}
 function date_key($value):string {
     if($value===null||$value==='')return '';
@@ -32,6 +34,8 @@ function attendance_public(array $x,array $sch):array {return [
  'inTime2'=>'','outTime2'=>''
 ];}
 function public_holidays_safe(...$args):array {return [];}
+function school_holidays_safe(...$args):array {return [];}
+function school_holiday_for_user(array $u,string $d,?array $holidays=null):?array {return null;}
 function user_by_email(string $email,bool $activeOnly=true):?array {
     if($email==='principal@example.test')return ['emel'=>$email,'nama'=>'Pengarah Sekolah','jawatan'=>'Pengetua'];
     if($email==='other@example.test')return ['emel'=>$email,'nama'=>'Penolong','jawatan'=>'Penolong Kanan'];

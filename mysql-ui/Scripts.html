@@ -1475,8 +1475,9 @@ const state = {
     for(let day=start;day<=end;day++){
       const r=byDay.get(day)||{},status=String(r.status||'').trim().toUpperCase();
       const cls=(status==='PUBLIC_HOLIDAY'||status==='SCHOOL_HOLIDAY')?'pc-row-holiday':status==='TIDAK HADIR'?'pc-row-absent':status==='WEEKEND'?'pc-row-weekend':(status.includes('LEWAT')||status.includes('BALIK AWAL'))?'pc-row-lewat':status==='HADIR'?'pc-row-hadir':'';
-      if(status==='PUBLIC_HOLIDAY'||status==='SCHOOL_HOLIDAY'){const label=String(r.reason||(status==='SCHOOL_HOLIDAY'?'CUTI SEKOLAH':'CUTI UMUM')).trim();html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-holiday-full"><span class="pc-holiday-label">CUTI UMUM</span><span class="pc-holiday-reason">${esc(label)}</span></td></tr>`;continue;}if(status==='WEEKEND'){const label=String(r.reason||'').trim().toUpperCase()||'CUTI';html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-weekend-full"><span>${esc(label)}</span></td></tr>`;continue;}
+      if(status==='PUBLIC_HOLIDAY'||status==='SCHOOL_HOLIDAY'){const label=String(r.reason||(status==='SCHOOL_HOLIDAY'?'CUTI SEKOLAH':'CUTI UMUM')).trim();html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-holiday-full"><span class="pc-holiday-label">${status==='SCHOOL_HOLIDAY'?'CUTI SEKOLAH':'CUTI UMUM'}</span><span class="pc-holiday-reason">${esc(label)}</span></td></tr>`;continue;}if(status==='WEEKEND'){const label=String(r.reason||'').trim().toUpperCase()||'CUTI';html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="6" class="pc-weekend-full"><span>${esc(label)}</span></td></tr>`;continue;}
       if(status==='TIDAK HADIR'){const reason=String(r.reason||'').trim(),detail=reason&&reason.toUpperCase()!=='TIDAK HADIR'?reason:'TIADA PENJELASAN';html+=`<tr class="${cls}"><td class="pc-day">${day}</td><td colspan="5" class="pc-absence-full"><span class="pc-absence-label">TIDAK HADIR</span><span class="pc-absence-reason">${esc(detail)}</span></td><td class="pc-sign">${cardChiefMark(r)}</td></tr>`;continue;}
+      if(status==='KEBERADAAN'){const detail=String(r.reason||'').trim()||'KEBERADAAN';html+=`<tr class="pc-row-presence"><td class="pc-day">${day}</td><td colspan="5" class="pc-absence-full"><span class="pc-absence-label">KEBERADAAN</span><span class="pc-absence-reason">${esc(detail)}</span></td><td class="pc-sign">${cardChiefMark(r)}</td></tr>`;continue;}
       const reviews=r.reviewItems||[], flagged=(type,session)=>reviews.some(x=>String(x.type||'').toUpperCase()===type&&Number(x.session||1)===session);
       const adminEdited=new Set((Array.isArray(r.adminEditedFields)?r.adminEditedFields:[]).map(x=>String(x||'').toUpperCase()));
       if(!adminEdited.size&&!r.adminEditMetadataKnown&&String(r.source||'').toUpperCase()==='ADMIN'){
@@ -1538,8 +1539,8 @@ const state = {
       parts.push(compact?compactCardReason(review):review);
       // Print compact hanya perlu konteks "KEBERADAAN", bukan catatan panjang
       // yang boleh mengubah tinggi row fizikal.
-      if(r.reason&&String(r.reason).toUpperCase().includes('KEBERADAAN')){
-        parts.push(compact?'KEBERADAAN':r.reason);
+      if(r.reason&&/(KEBERADAAN|TIDAK HADIR)/.test(String(r.reason).toUpperCase())){
+        parts.push(compact?compactCardReason(r.reason):r.reason);
       }
     } else if(r.reason){
       parts.push(compact?compactCardReason(r.reason):r.reason);

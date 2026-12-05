@@ -1,0 +1,46 @@
+name: Punch card calendar and request priority
+on:
+  push:
+    branches: [fix/20261205-card-priority-source]
+  pull_request:
+    branches: [refactor/performance-v2]
+    paths:
+      - 'php/api.php'
+      - 'php/tests/punch-card-*.php'
+      - 'mysql-ui/Scripts.html'
+      - 'mysql-ui/Styles.html'
+      - 'mysql-ui/tests/punch-card-*.js'
+      - '.github/workflows/punch-card-priority-ci.yml'
+jobs:
+  punch-card-priority:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PHP and two card renderers
+        run: |
+          php -l php/api.php
+          php php/tests/punch-card-calendar-priority-test.php
+          php php/tests/punch-card-chief-verification-test.php
+          node --check < mysql-ui/Scripts.html
+          node mysql-ui/tests/punch-card-calendar-priority.test.js
+          node mysql-ui/tests/punch-card-chief-verification.test.js
+      - name: Build single-file Windows Apache backend patch
+        run: |
+          mkdir -p staging/php
+          cp php/api.php staging/php/api.php
+          cat > staging/README.txt <<'DOC'
+          eKeberadaan: Punch-card calendar/request priority
+          Requires existing Dec 5, 2026 school-holiday backend installation.
+          Backup the existing Windows Apache php/api.php first.
+          This package changes only php/api.php: actual punches always take
+          priority, pending/approved Tidak Hadir and Keberadaan override the
+          school/public holiday label, and unclaimed holidays remain visible.
+          Both My and Admin cards use the same PHP RPC; frontend gh-pages PR
+          provides the corresponding Keberadaan layout and CUTI SEKOLAH label.
+          Do not import SQL or replace config.local.php, _lib.php, or the root api.php.
+          DOC
+          (cd staging && zip -qr ../ekeberadaan-punch-card-priority-php.zip php README.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ekeberadaan-punch-card-priority-php
+          path: ekeberadaan-punch-card-priority-php.zip
