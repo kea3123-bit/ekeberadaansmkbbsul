@@ -2468,6 +2468,8 @@ function ensureAbsenceManageTableLayout(){
     saveSettings,
     addPublicHoliday,
     deletePublicHoliday,
+    addSchoolHoliday,
+    deleteSchoolHoliday,
     updateModeSettingHint,
     syncMapFromInputs,
     syncMapRadius,
