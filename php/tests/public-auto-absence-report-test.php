@@ -18,6 +18,7 @@ $physical=[
  ['_row_id'=>7,'emel'=>'a@example.test','tarikh'=>'2026-11-02','nama'=>'AUTO A','status'=>'TIDAK HADIR','sumber'=>'AUTO_TIDAK_HADIR','masuk'=>null,'masuk2'=>null],
 ];
 function rows(string $sql,array $params=[]):array {
+    if(str_contains($sql,'FROM cuti_sekolah'))return [];
     global $staff,$physical;
     if(str_contains($sql,'FROM pengguna'))return $staff;
     if(str_contains($sql,'FROM kehadiran'))return array_values(array_filter($physical,fn($r)=>$r['tarikh']>=$params[0]&&$r['tarikh']<=$params[1]));

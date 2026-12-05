@@ -32,6 +32,7 @@ $requests=[
   'type'=>'TAKLIMAT','note'=>''],
 ];
 function rows(string $query,array $args=[]):array {
+    if(str_contains($query,'FROM cuti_sekolah'))return [];
  global $staff,$att;
  if(str_contains($query,'FROM pengguna'))return $staff;
  if(str_contains($query,'FROM kehadiran'))return array_values(array_filter($att,fn($x)=>$x['tarikh']>=$args[0]&&$x['tarikh']<=$args[1]));

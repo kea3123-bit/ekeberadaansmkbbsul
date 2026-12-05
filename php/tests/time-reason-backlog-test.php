@@ -41,6 +41,7 @@ $applications=[
 ];
 function all_absence_rows():array{return $GLOBALS['applications'];}
 function rows(string $sql,array $args=[]):array{
+    if(str_contains($sql,'FROM cuti_sekolah'))return [];
     global $attendance,$reviews;
     if(str_contains($sql,'FROM sejarah_jadual'))return $GLOBALS['history']??[];
     if(str_contains($sql,'FROM kehadiran'))return array_values(array_filter($attendance,static fn($r)=>

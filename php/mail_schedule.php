@@ -78,9 +78,12 @@ function queue_punch_reminders_mysql(string $date,string $clock='09:00'):void {
             $recorded[strtolower(trim((string)$r['emel']))]=true;
     }
     $requests=mysql_active_requests_on($date);
+    require_once __DIR__.'/school_holidays.php';
+    $schoolHolidays=school_holidays_safe($date,$date);
     foreach(rows('SELECT * FROM pengguna WHERE aktif=1') as $u) {
         $email=strtolower(trim((string)($u['emel']??'')));
         if(isset($recorded[$email]))continue;
+        if(school_holiday_for_user($u,$date,$schoolHolidays))continue;
         $exempt=false;
         foreach($requests[$email]??[] as $req)if(mysql_request_exempts_punch($req,$clock)){$exempt=true;break;}
         if($exempt)continue;

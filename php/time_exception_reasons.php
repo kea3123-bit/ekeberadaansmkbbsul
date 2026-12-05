@@ -107,6 +107,8 @@ function ek_reason_incidents(array $attendance,array $user,array $settings,array
     $events=[];
     $date=date_key($attendance['tarikh']??'');
     if(!preg_match('/^20\d\d-\d\d-\d\d$/',$date))return [];
+    require_once __DIR__.'/school_holidays.php';
+    if(school_holiday_for_user($user,$date))return [];
     [$sch,$effectiveSettings,$wbfEligible]=ek_reason_schedule_on_date($user,$settings,$date,$history);
     // Source/status (including AUTO_TIDAK_HADIR) must never suppress a real
     // late/early time. Only actual punch timestamps determine an incident.

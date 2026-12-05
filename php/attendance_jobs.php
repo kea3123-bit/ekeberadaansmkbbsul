@@ -14,6 +14,8 @@ function run_mysql_attendance_jobs():array {
         $date=today();$clock=substr(now_myt(),11,5);
         if(!mysql_school_day($date,$s))return $result;
         $deadline=time_text($s['ABSENT_AFTER']??'10:00')?:'10:00';
+        require_once __DIR__.'/school_holidays.php';
+        $schoolHolidays=school_holidays_safe($date,$date);
         $requests=mysql_active_requests_on($date);
         $existing=[];
         foreach(rows('SELECT emel,masuk,masuk2,status FROM kehadiran WHERE tarikh=? ORDER BY _row_id',[$date]) as $r)
@@ -26,6 +28,7 @@ function run_mysql_attendance_jobs():array {
         foreach(rows('SELECT emel,nama,kategori FROM pengguna WHERE aktif=1') as $u){
             $email=strtolower(trim((string)($u['emel']??'')));
             if(!filter_var($email,FILTER_VALIDATE_EMAIL))continue;
+            if(school_holiday_for_user($u,$date,$schoolHolidays)){$result['skipped']++;continue;}
             $r=$existing[$email]??null;
             if($r&&(!empty($r['masuk'])||!empty($r['masuk2'])||
                     strtoupper((string)($r['status']??''))==='TIDAK HADIR'))continue;
@@ -65,7 +68,7 @@ function run_mysql_attendance_jobs():array {
             }elseif($clock<$deadline){continue;}
             // Same per-user/date advisory lock as punch_mysql(): prevents
             // insertion racing a real punch. Punch later overwrites auto status.
-            $lock='ek_punch_'.hash('sha256',$email.'|'.$date);
+            $lock='ek_punch_'.substr(hash('sha256',$email.'|'.$date),0,48);
             $granted=one('SELECT GET_LOCK(?,1) AS locked',[$lock]);
             if((int)($granted['locked']??0)!==1)continue;
             try {
