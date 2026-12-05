@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__).'/monthly_reports.php';
 function rows(string $sql,array $args=[]): array {
+    if(str_contains($sql,'FROM cuti_sekolah'))return [];
     if(strpos($sql,'FROM pengguna')!==false) {
         $r=[];for($i=1;$i<=90;$i++){
             $r[]=['emel'=>'staff'.$i.'@example.test','nama'=>'Staf '.$i,'kategori'=>'PPP'];
