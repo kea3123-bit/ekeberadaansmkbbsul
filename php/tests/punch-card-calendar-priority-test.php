@@ -19,7 +19,7 @@ function date_key($v):string{
 function excel_number($s):float{return (strtotime(substr((string)$s,0,10).' UTC')/86400)+25569;}
 function time_text($s):string{
   if($s===null||$s==='')return '';
-  return preg_match('/\\d{4}-\\d{2}-\\d{2} (\\d{2}:\\d{2})/',(string)$s,$m)?$m[1]:substr((string)$s,0,5);
+  $v=(string)$s;return strlen($v)>=16?substr($v,11,5):substr($v,0,5);
 }
 function today():string{return '2026-12-05';}
 function now_myt():string{return '2026-12-05 17:00:00';}
