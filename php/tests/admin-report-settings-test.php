@@ -13,11 +13,14 @@ $end = $start === false ? false : strpos($source, "\nfunction all_absence_rows("
 if ($start === false || $end === false) {
     throw new RuntimeException('admin_data() function boundaries were not found.');
 }
-eval(substr($source, $start, $end - $start));
+$method=substr($source, $start, $end - $start);
+$method=str_replace("__DIR__.'/school_holidays.php'", "dirname(__DIR__).'/school_holidays.php'", $method);
+eval($method);
 
 function valid_day(string $day): string { return $day; }
 function today(): string { return '2026-10-29'; }
 function rows(string $query, array $params=[]): array {
+    if(str_contains($query,'FROM cuti_sekolah'))return [];
     if (strpos($query,'FROM pengguna') !== false) {
         return [
             ['nama'=>'A','emel'=>'a@example.test','aktif'=>1,'kategori'=>'PPP','jawatan'=>'Guru'],
@@ -54,7 +57,7 @@ if (($result['settings']['schoolName']??null)!=='Sekolah Ujian') {
 if (($result['settings']['profileRootFolderId']??null)!=='test-drive-folder') {
     throw new RuntimeException('Drive root folder setting was lost in admin report');
 }
-$expected=['total'=>2,'hadir'=>1,'lewat'=>1,'balikAwal'=>1,'tidakHadir'=>0,'belumHadir'=>0];
+$expected=['total'=>2,'hadir'=>1,'lewat'=>1,'balikAwal'=>1,'tidakHadir'=>0,'belumHadir'=>0,'cutiSekolah'=>0];
 if (($result['summary']??null)!==$expected) {
     throw new RuntimeException('Admin attendance summary mismatch: '.json_encode($result['summary']??null));
 }
